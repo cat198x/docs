@@ -165,12 +165,22 @@ flat files on disk are reclaimed separately (a `reclaim`-style pass; until that
 command lands, a guarded targeted delete of the non-machine entries under
 `FinalBurn Neo/`).
 
-**Open follow-up — the `reclaim` command.** A first-class "delete a source once
-every entry is verified-present at its canonical destination" pass is still to
-build (dry-run default, hard delete, a verified-delete net that hashes actual
-content so it isn't fooled by a stale catalogue record). It generalises the manual
-flat-layer cleanup above and the leftover-loose-folder tidy every `--move` reorg
-leaves behind.
+**Recurrence guard — `unique destination per collection` (PR #16).** Plan now
+refuses when two in-scope collections resolve to the same destination root, naming
+them and the shared root. The flat FBN layout could not have happened silently
+with this in place. TOSEC's nested paths satisfy it for free.
+
+**`reclaim` command — landed (PR #17, cross-source v1).** `reclaim <source>
+[--execute]` frees space by deleting a source's files whose every content is
+verified-held in *another* source — dry-run by default, existence-verified delete
+(confirms the external copy is physically on disk so a stale record can't lose
+data), journaled. Verified on the live catalogue: the ToSort FinalBurn Neo input
+shows **7,486 fully-redundant archives** (content now in the machine-foldered
+library). **Still a follow-up:** same-source canonical-keep reclamation (leftover
+loose folders beside their own per-game zips under the library) — it needs
+canonical-destination computation, not just cross-source redundancy; until then
+the manual guarded delete above covers it. Minor: the dry-run byte total sums
+uncompressed entry sizes, so it overstates on-disk savings for archives.
 
 ## Arcade phase — original `Q7` blocker (2026-06-13, resolved by PR #8)
 
