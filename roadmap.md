@@ -1,13 +1,15 @@
 # Roadmap: from verifier to reorganiser
 
-**Status:** Updated 2026-06-14. The reorganiser is **built and the TOSEC reorg
-is executed**. The critical path (`M0`–`M4`) and quality items (`Q1`–`Q8`) all
-landed — `Q8` (split merge-mode, PR #13) was the last code blocker. The **arcade
-phase is paused mid-flight**, deliberately: every *code* blocker is now fixed and
-merged (see below), and the remaining gate is operational — the **Time Capsule
-must be stable with headroom**, and the right **DAT variant** must be registered
-per the chosen per-set layout (MAME ships a DAT per format). Nothing is lost —
-see "Arcade phase — paused" for the exact state and resume path. Design detail for the layout engine lives in
+**Status:** Updated 2026-06-15. The reorganiser is **built; the TOSEC reorg and
+the FinalBurn Neo reorg are executed**. The critical path (`M0`–`M4`) and quality
+items (`Q1`–`Q8`) all landed. **FinalBurn Neo is now fully reorganised into
+per-machine zip + split** (`FinalBurn Neo/<machine>/<game>.zip`, 15,219 archives)
+— see "FinalBurn Neo reorg" below; the run exposed and fixed three more bugs
+(PRs #13–#15) and a real layout flaw. **MAME remains paused** on the operational
+gate — the **Time Capsule must be stable with headroom**, and the right **DAT
+variant** must be registered per the chosen per-set layout (MAME ships a DAT per
+format). Nothing is lost — see the sections below for exact state and resume path.
+Design detail for the layout engine lives in
 [`reorganise-layout-engine.md`](reorganise-layout-engine.md); this doc is the
 **order, dependencies, and acceptance** across all of it.
 
@@ -20,7 +22,7 @@ Raine, FinalBurn Neo. **CHD support landed** (`2bdfd7a`, `7ccf228`, `c6cdd9a`,
 `.chd` by its **internal header SHA1** (CHD v5, offset 84, header only); the
 planner stores CHDs **loose** at `<dest>/<game>/<name>.chd`.
 
-### Code blockers — all fixed and merged (six PRs)
+### Code blockers — all fixed and merged (eight PRs)
 
 | PR | Fix |
 |----|-----|
@@ -30,6 +32,8 @@ planner stores CHDs **loose** at `<dest>/<game>/<name>.chd`.
 | #11 | **`apply --prune-empty`** — self-cleans at end of run. |
 | #12 | **`Q6` convergence (`catalogue-placements`) + dedup guard.** The library dest wasn't a registered source, so the apply-time sync dropped placements and every re-plan re-listed (and would re-transfer) them. `catalogue-placements` registers the library and backfills placements from a completed plan's op-log (no re-hashing); afterwards re-plans converge and future applies record their own placements. **Critical dedup guard:** with the library catalogued, the move-mode dedup cross-deleted placed files for merged-set parent/clone-shared ROMs (one DAT game → flagged not-shared → 4.6M deletes, 99.99% under `Library/ROMs`). The guard never deletes a file under a destination root. |
 | #13 | **`Q8` split merge-mode in the planner.** `PlanOptions` gains `default_merge_mode`, resolved per collection like the output format (explicit → per-set → default), wired from config. `find_matched_roms` takes a `split` flag: it keeps a ROM only if its game is a parent or it carries no merge tag — the same rule `calculate_rom_requirements` uses for `status`, so placement and completeness now agree. Merged mode is reported and planned as non-merged (a larger change, deferred). Verified on the live catalogue: `FinalBurn Neo - ColecoVision Games` loose to a fresh dest planned 1,826 copies non-merged vs **1,636 split** — exactly the 190 merge-tagged clone ROMs filtered. |
+| #14 | **Shared-detection saw only SHA1 — blind to CRC-only arcade.** `compute_shared_content`/`compute_shared_containers` matched held content to DAT games by SHA1 only, but arcade DATs (MAME/FinalBurn Neo) are CRC-only (NULL `sha1`). So a merged container sourcing a parent and its clones read as serving one game, became eligible for a whole-archive relocate, and the clones' relocates raced on a vanished source. Both detectors now mirror `find_matched_roms` (SHA1 / headerless / CRC32+size). Found by staging the FBN apply: 3 ColecoVision clone relocates failed (no data lost); at full scale it would have failed many. |
+| #15 | **Loose-file catalogue dedup gap.** `upsert_file_location` relied on `ON CONFLICT(source_id,path,archive_path)`, but SQLite treats NULL `archive_path` as distinct, so re-scanning a loose path whose content changed accumulated a *second* row instead of replacing. That let two different ROMs share one loose path — the flat FBN layout put Game Gear `zoop` and Megadrive `zoopu` both at `zoop (usa).bin`, keeping both hashes — and a per-game repack then sourced the wrong content. Loose files now replace any existing row at `(source_id,path)`. |
 
 ### `Q8` resolved — but it fixes FinalBurn Neo, not MAME
 
@@ -117,6 +121,56 @@ non-merged layout won't fit anyway (TC ~113 GiB free).
    resume loop to completion.
 
 *(Historical `Q7` detail retained below for the record.)*
+
+## FinalBurn Neo reorg — executed into machine folders (2026-06-15)
+
+FinalBurn Neo is **fully reorganised**: `FinalBurn Neo/<machine>/<game>.zip`,
+**15,219 archives**, zip + split, verified converging (`plan` → "No operations
+needed"). Configured durably as per-collection `dest_path = FinalBurn Neo/<machine>`
++ `output_format = zip` + `merge_mode = split` for all 15 sub-collections; the
+file-level defaults stay `loose` / `non-merged` for everything else.
+
+### The layout lesson — a flat namespace silently loses games
+
+The first pass placed FBN **flat** (`FinalBurn Neo/<game>.zip`), because all 15
+sub-collections registered with the same one-segment hierarchy path
+(`FinalBurn Neo`). FBN is **multi-machine** (Arcade + 14 consoles) and names games
+generically, so the flat namespace collided hard:
+
+- **1,094 game names appear on more than one machine** — `klax` on 9 machines,
+  `pacman` on 8, `starwars`/`outrun`/`galaxian` on 7. All flatten to one
+  `<game>.zip`, last-machine-wins. The flat run produced **13,648 zips for 15,028
+  distinct names / 16,634 games** — it *silently destroyed ~1,600 games*.
+- A subtler variant at the ROM level: a Game Gear and a Megadrive game both named
+  their ROM `zoop (usa).bin` (different content) → one loose path, wrong-content
+  repack-verify failures.
+
+The repack-verify guard (re-hash each entry on write, delete the half-built
+archive on mismatch) caught both classes rather than writing wrong zips — a safety
+success, not data loss. The fix is **per-machine folders**, which the destination
+builder couldn't produce while the hierarchy was flat. Diagnosing the config also
+explained why the per-set `zip` rule silently didn't apply (same flat-path cause).
+
+### How it finished — and the cleanup gotcha
+
+Re-pathing to machine folders is a near-full rebuild (not cheap renames): the flat
+zips are a lossy intermediate, and for collision names they hold the *wrong*
+machine's content while the catalogue kept stale entry-records for *every*
+machine at each flat path. The rebuild sourced from those stale records and stalled
+on the collision tail (≈523/994 games). Resolution: **remove the flat/loose layer
+from the catalogue** (222,376 records under `FinalBurn Neo/` that aren't in a
+machine folder) so the planner re-sources the collision games from the intact
+`ToSort/TOSEC` inputs — then it converged in one round (994 ✓, 0 ✗). The orphaned
+flat files on disk are reclaimed separately (a `reclaim`-style pass; until that
+command lands, a guarded targeted delete of the non-machine entries under
+`FinalBurn Neo/`).
+
+**Open follow-up — the `reclaim` command.** A first-class "delete a source once
+every entry is verified-present at its canonical destination" pass is still to
+build (dry-run default, hard delete, a verified-delete net that hashes actual
+content so it isn't fooled by a stale catalogue record). It generalises the manual
+flat-layer cleanup above and the leftover-loose-folder tidy every `--move` reorg
+leaves behind.
 
 ## Arcade phase — original `Q7` blocker (2026-06-13, resolved by PR #8)
 
