@@ -1,8 +1,12 @@
 # Roadmap: from verifier to reorganiser
 
-**Status:** Updated 2026-06-15. The reorganiser is **built; the TOSEC reorg and
-the FinalBurn Neo reorg are executed**. The critical path (`M0`–`M4`) and quality
-items (`Q1`–`Q8`) all landed. **FinalBurn Neo is now fully reorganised into
+**Status:** Updated 2026-06-16. The reorganiser is **built; the TOSEC in-library
+reorg, the FinalBurn Neo reorg, and the TOSEC *staging merge* are executed**. The
+critical path (`M0`–`M4`) and quality items (`Q1`–`Q8`) all landed. **The
+`ToSort/TOSEC` staging collection (a separate ~117 GB body, ~95 % unique) is now
+merged into `Library/TOSEC` and emptied** — see "TOSEC staging merge" below; it
+needed five more correctness/resilience PRs (#19–#23) to survive the flaky Time
+Capsule at 593k-file scale. **FinalBurn Neo is now fully reorganised into
 per-machine zip + split** (`FinalBurn Neo/<machine>/<game>.zip`, 15,219 archives)
 — see "FinalBurn Neo reorg" below; the run exposed and fixed three more bugs
 (PRs #13–#15) and a real layout flaw. **MAME remains paused** on the operational
@@ -12,6 +16,55 @@ format). Nothing is lost — see the sections below for exact state and resume p
 Design detail for the layout engine lives in
 [`reorganise-layout-engine.md`](reorganise-layout-engine.md); this doc is the
 **order, dependencies, and acceptance** across all of it.
+
+## TOSEC staging merge — executed (2026-06-16)
+
+`ToSort/TOSEC` turned out **not** to be reclaimable staging cruft: of its 535,841
+distinct contents only ~26,730 (~5 %) overlapped the existing `Library/TOSEC` — it
+was a largely-unique ~117 GB collection. Decision (Steve): **merge it into the
+library**, not reclaim it. Done. `ToSort/TOSEC` went from **593,627 files to
+empty** (one straggler, below); `Library/TOSEC` grew **441,143 → 900,040 paths**;
+**23.34 GB** freed on the Time Capsule.
+
+### Why it took five PRs — the mount, not the model
+
+The blocker was operational, not logical: a 593k-file source on the AFP Time
+Capsule, which collapses under sustained load. The work surfaced and fixed:
+
+| PR | Fix |
+|----|-----|
+| #19 | **Quarantine prune verified the wrong bytes.** Prune re-hashed the whole `.zip`/`.7z` and compared to the recorded *entry-content* SHA1, so it refused every archived quarantine entry (a 1,437-file / 627 MB backlog). Now verifies by entry-content hash (the same file-byte-vs-content shape as the CHD fix #9). Backlog purged. |
+| #20 | **Incremental scan stranded uncatalogued files.** It only re-hashed files newer than `last_scanned`, so files copied in with an older mtime — or left unhashed when a scan was interrupted but still stamped `last_scanned` — were skipped forever. Now an uncatalogued file is always scanned: scans become **resumable**. |
+| #21 | **Scans were all-or-nothing.** The scanner hashed the whole source into memory and wrote once at the end, so a mid-run drop discarded hours of hashing. Now hashes and **commits in batches of 2000** — a drop costs one batch; a re-run resumes via #20. |
+| #22 | **`scan --path <subtree>`.** Even with batching, the single-threaded `WalkDir` of the *whole* 593k-file tree (several 11k-file dirs) ran tens of minutes and stalled hard whenever the mount degraded, never reaching the hashing phase. `--path` walks one subtree, so the source scans **manufacturer-by-manufacturer** — bounded walks that complete and commit. This is what finished the catalogue (593,627 files, **zero remounts**) after three failed whole-tree attempts. |
+| #23 | **`apply` deleted without verifying a surviving copy.** A plan's delete trusted the catalogue; `apply` unlinked with a bare `remove_file` while `reclaim`/`quarantine` both re-check at delete time. Now `apply` confirms every content at the path still exists in another **physical** location before deleting — the same existence-verified-delete net. Vindicated immediately: the merge's 85,889 deletes all passed, 0 refusals. |
+
+### The numbers
+
+- **Catalogue** (chunked, `--path` per manufacturer, throttled `RAYON_NUM_THREADS=4`,
+  self-healing remount): **593,627 / 593,628 files**, 0 hash errors.
+- **Merge** (`plan --set TOSEC --move` → resilient re-plan→apply loop): **545,621
+  operations** — 453,869 relocates (same-volume renames), 5,863 repacks (per-game
+  archives, 9.42 GB), **85,889 verify-before-delete**. Converged round 2. **0 real
+  errors, 0 remounts.** ~600 ops/min over AFP (~10 h).
+- **Reclaim** (the multi-game source containers left after per-game repack —
+  redundant once their contents are in the library): **53,850 archives, 23.34 GB**,
+  existence-verified, converged round 2.
+- **Prune-empty** (`--ignore-os-junk`): 3,445 empty dirs + 16 `.DS_Store` removed.
+
+### The one straggler
+
+`Commodore/C64/Games/Shoot'em Up/[D64]/Narco Police (1991)(Dinamic)[cr Secure][a].zip`
+is the only real file left in `ToSort/TOSEC` — a DAT-matched `[a]` alternate the
+merge neither placed nor reclaimed. Worth an eyeball; everything else there is now
+gone.
+
+### Lesson
+
+At this scale over a flaky network mount, **chunk the walk, commit incrementally,
+and re-verify at the moment of deletion** — the model was never the problem, the
+mount was. See [[198x:large-rom-reorg-over-network-mount]] and
+[[198x:flat-namespace-silently-loses-games]].
 
 ## Arcade phase — paused (2026-06-14)
 
