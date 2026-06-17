@@ -9,10 +9,17 @@ needed five more correctness/resilience PRs (#19–#23) to survive the flaky Tim
 Capsule at 593k-file scale. **FinalBurn Neo is now fully reorganised into
 per-machine zip + split** (`FinalBurn Neo/<machine>/<game>.zip`, 15,219 archives)
 — see "FinalBurn Neo reorg" below; the run exposed and fixed three more bugs
-(PRs #13–#15) and a real layout flaw. **MAME remains paused** on the operational
-gate — the **Time Capsule must be stable with headroom**, and the right **DAT
-variant** must be registered per the chosen per-set layout (MAME ships a DAT per
-format). Nothing is lost — see the sections below for exact state and resume path.
+(PRs #13–#15) and a real layout flaw. **MAME is now reorganised into the 0.288
+split per-machine zip layout** (`MAME/<machine>.zip`, 41,712 archives), executed
+2026-06-17 via the resilient resume loop (42,600 ops, 0 failed, converged round 2;
+the Time Capsule held the full ~4h run); the redundant `ToSort/MAME` source
+containers were then reclaimed (117.36 GB freed) — see "MAME reorg — executed"
+below. **One cleanup remains:** the pre-switch loose layer left *under* the
+library (38.79 GB redundant + 42.88 GB 0.283 version-gap orphans) cannot be
+tidied by the current additive planner. The redundant 38.79 GB will be removed by
+a bounded **same-source canonical-keep cleanup**; the 42.88 GB orphans are kept
+(held nowhere else). The broader declarative-reconcile model is recorded as
+deferred — see [`../cat198x/decisions/declarative-reconciliation.md`](../cat198x/decisions/declarative-reconciliation.md).
 Design detail for the layout engine lives in
 [`reorganise-layout-engine.md`](reorganise-layout-engine.md); this doc is the
 **order, dependencies, and acceptance** across all of it.
@@ -66,7 +73,24 @@ and re-verify at the moment of deletion** — the model was never the problem, t
 mount was. See [[198x:large-rom-reorg-over-network-mount]] and
 [[198x:flat-namespace-silently-loses-games]].
 
-## Arcade phase — paused (2026-06-14)
+## Arcade phase — MAME reorganised (2026-06-17; paused 2026-06-14 → resumed)
+
+> **Update 2026-06-17 — MAME ROMs done.** Resolved both gates: a stable Time
+> Capsule (237 GiB free) and the right DAT. Steve supplied `MAME 0.288 ROMs
+> (split).xml` (Pleasuredome/SabreTools) — a *true split* DAT: each clone lists
+> only its unique ROMs (no `cloneof`/`merge` tags; the split layout is baked into
+> the rom lists), so `output_format=zip` is the only setting that matters and
+> `merge_mode` is moot. Coverage measured before committing: 95.1 % of games
+> complete, 96.6 % of ROMs owned; the 0.288-vs-0.283 gap costs 1,508 absent
+> new-since-0.283 games + 628 partials. Switched the catalogue to split
+> (deactivated the merged DAT, kept CHDs), then ran the resilient resume loop:
+> **42,600 ops, 0 failed, converged round 2**, 41,712 `MAME/<machine>.zip`
+> archives. Reclaimed the redundant `ToSort/MAME` containers (**117.36 GB**). The
+> one remaining item — the pre-switch loose layer stranded under the library — is
+> handled by a bounded same-source canonical-keep cleanup (the broader reconcile
+> model is recorded as deferred; see the status header and
+> [`../cat198x/decisions/declarative-reconciliation.md`](../cat198x/decisions/declarative-reconciliation.md)).
+> The original paused-state writeup is retained below for the record.
 
 Scanned and catalogued into `~/.cat198x`: MAME (ROMs/Extras/Multimedia + CHDs),
 the **MAME 0.288 Software List** set (712 collections, 234,485 entries), Demul,
@@ -229,11 +253,18 @@ verified-held in *another* source — dry-run by default, existence-verified del
 (confirms the external copy is physically on disk so a stale record can't lose
 data), journaled. Verified on the live catalogue: the ToSort FinalBurn Neo input
 shows **7,486 fully-redundant archives** (content now in the machine-foldered
-library). **Still a follow-up:** same-source canonical-keep reclamation (leftover
-loose folders beside their own per-game zips under the library) — it needs
-canonical-destination computation, not just cross-source redundancy; until then
-the manual guarded delete above covers it. Minor: the dry-run byte total sums
-uncompressed entry sizes, so it overstates on-disk savings for archives.
+library). **Superseded follow-up:** same-source canonical-keep reclamation
+(leftover loose folders beside their own per-game zips under the library) — it
+needs canonical-destination computation, not just cross-source redundancy. The
+MAME 0.288 reorg made this concrete (81.7 GB stranded under the library) and
+showed it is not a missing feature but a missing *concept*: placement is derived,
+never stored, so the planner cannot garbage-collect superseded content. The chosen
+fix is a bounded **same-source canonical-keep cleanup** (a verified, `--execute`-gated
+command), with the broader declarative-reconcile model recorded as deferred —
+[`../cat198x/decisions/declarative-reconciliation.md`](../cat198x/decisions/declarative-reconciliation.md).
+That cleanup replaces the interim manual guarded delete.
+Minor: the dry-run byte total sums uncompressed entry sizes, so it overstates
+on-disk savings for archives.
 
 ## Arcade phase — original `Q7` blocker (2026-06-13, resolved by PR #8)
 
