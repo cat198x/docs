@@ -1,30 +1,27 @@
 # Cat198x documentation
 
-Documentation for [Cat198x](https://github.com/cat198x), the binary-asset
-cataloguing tool.
+Documentation for [Cat198x](https://github.com/cat198x), the 198x family's binary-asset cataloguing, verification, deduplication, and reorganisation tool.
 
-**Start here:** [`plan.md`](plan.md) — the rescue-and-evolve plan for turning the
-Romshelf rebuild into Cat198x (rebrand → `assets/` integration → the
-TOSEC-PIX catalogue/verify/extract job).
+## Start here
+
+- [`plan.md`](plan.md) — current plan and implementation notes for the docs repo.
 
 ## Scope
 
-- The **verification model** — how files are hashed and matched against reference
-  DATs (No-Intro, TOSEC, Redump, and friends).
-- **DAT handling** — the formats understood, and how DAT versions are tracked and
-  upgraded.
-- **Library-layout conventions** — how a verified collection is organised on disk,
-  and how that feeds the 198x `assets/` library that Emu198x consumes.
+This repo documents Cat198x concepts and workflows that are broader than one command implementation:
+
+- the **verification model** — how files are hashed and matched against reference DATs such as No-Intro, TOSEC, Redump, MAME, FBNeo, and related sets;
+- **DAT handling** — supported DAT formats, version tracking, relinking, sorting, repair, and update workflows;
+- **library-layout conventions** — how verified collections are organised on disk for the 198x asset library and project consumers;
+- the **safety model** — dry runs, reviewable plans, apply/reclaim flows, superseded-file cleanup, and empty-directory pruning;
+- the **agent surface** — MCP and machine-readable outputs when those workflows need automation.
 
 ## Not here
 
-- The binary assets themselves — those live in the umbrella `assets/` library.
-- Hardware facts — the umbrella `reference/` primary library and syntheses.
+- Binary assets themselves — those live in the umbrella `assets/` library.
+- Hardware facts — those live in the umbrella `reference/` primary library and `syntheses/`.
+- Historical rescue/rebrand rationale — keep that in decision records or implementation logs, not this front door.
 
 ## Conventions
 
-Plain Markdown for now. A generated docs site can follow once there's enough to
-warrant it; nothing here assumes one.
-
-Empty for now; structure follows as the rescued Romshelf rebuild lands and its
-commands settle.
+Plain Markdown for now. A generated docs site can follow once there is enough stable user documentation to warrant it.
