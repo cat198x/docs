@@ -17,4 +17,4 @@ for the 198x umbrella.
 - The binding decision — umbrella
   [`../../decisions/cat198x-asset-tooling.md`](../../decisions/cat198x-asset-tooling.md).
 
-Empty for now; structure follows once the rescued Romshelf rebuild lands.
+Keep this docs repo current-state focused: verification model, DAT handling, library layout, safety model, and automation surfaces. Historical adoption context belongs in decision records or implementation logs.
