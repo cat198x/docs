@@ -1,8 +1,9 @@
 # Roadmap: from verifier to reorganiser
 
-**Status:** Updated 2026-06-16. The reorganiser is **built; the TOSEC in-library
+**Status:** Updated 2026-06-17. The reorganiser is **built; the TOSEC in-library
 reorg, the FinalBurn Neo reorg, and the TOSEC *staging merge* are executed**. The
-critical path (`M0`–`M4`) and quality items (`Q1`–`Q8`) all landed. **The
+critical path (`M0`–`M4`) landed, and every quality item (`Q1`–`Q8`) is
+resolved bar `Q6`, which is deliberately deferred. **The
 `ToSort/TOSEC` staging collection (a separate ~117 GB body, ~95 % unique) is now
 merged into `Library/TOSEC` and emptied** — see "TOSEC staging merge" below; it
 needed five more correctness/resilience PRs (#19–#23) to survive the flaky Time
@@ -544,7 +545,7 @@ Two linked WHDLoad issues found retrying the reorg's repack stragglers:
    (1) likely fixes (2); otherwise register the dest root (or the whole
    `Library/ROMs`) as a source so placed files catalogue and converge. **Size:** M.
 
-### Q7 — Planner performance on merged arcade sets  *(✅ resolved 2026-06-14, PR #8)*
+### Q7 — Planner performance on merged arcade sets  *(✅ resolved 2026-06-13, PR #8)*
 
 > **Done.** Fixed by `files(crc32,size)` index + set-membership/rarest-entry
 > completeness + a meta-aggregate memory guard. FinalBurn Neo never-finished →
@@ -567,7 +568,14 @@ once, so per-game completeness is a lookup, not a scan; and/or short-circuit the
 revisit `compute_shared_containers` cost. **Acceptance:** a full arcade `--move`
 plan completes in minutes. **Size:** M–L. **Do before re-running the arcade plan.**
 
-### Q8 — Merge-mode in the planner  *(BLOCKER for finishing arcade — surfaced 2026-06-14)*
+### Q8 — Merge-mode in the planner  *(✅ resolved 2026-06-14, PR #13)*
+
+> **Done.** `PlanOptions` gained `default_merge_mode`, resolved per collection
+> like the output format; `find_matched_roms` takes a `split` flag, so placement
+> and completeness agree. Merged mode is still reported and planned as
+> non-merged (a larger change, deferred). MAME did not need it in the end —
+> the 0.288 *split* DAT bakes the layout into its rom lists. Original analysis
+> kept below.
 
 The planner ignores `merge_mode` entirely (`generator.rs` never reads it;
 `PlanOptions` has no merge field — it's used only by `status`). It places
@@ -597,20 +605,27 @@ Q2 ──────────────────┘ (folded in)
 Q3   ✅  Q4 ✅  Q5 ✅ (parallelise apply — landed 2026-06-12)
 CHD support ✅ (2026-06-13: <disk> parse + internal-SHA1 scan + loose layout)
 Q6   ── deferred (WHDLoad layout + extract convergence)
-Q7   ── BLOCKER: planner perf on merged arcade sets (fix before arcade plan)
-arcade phase  ── Q7 ─> full plan ─> apply (ToSort/ ~359 GB + MAME 0.288 SL set)
+Q7   ✅ resolved 2026-06-13 (PR #8 — planner perf on merged arcade sets)
+Q8   ✅ resolved 2026-06-14 (PR #13 — split merge-mode; merged mode deferred)
+arcade phase  ✅ executed — FinalBurn Neo 2026-06-15, MAME 0.288 split 2026-06-17
+                 (one cleanup outstanding: the loose layer under the library)
 ```
 
 ## Original goal: delivered — what's next
 
 The in-place tidy you asked for was `M4`, and it ran: the TOSEC/ISO/PIX/WHDLoad
 sets are reorganised in place, ~417,500 operations applied and verified. `Q5`
-(concurrent repacks) landed 2026-06-12, clearing the arcade phase's gate. The
-forward path is:
+(concurrent repacks) landed 2026-06-12, clearing the arcade phase's gate — and
+the arcade phase then ran too: FinalBurn Neo into per-machine zips (2026-06-15)
+and MAME into the 0.288 split layout (2026-06-17), with the redundant `ToSort`
+containers reclaimed. What remains is:
 
-1. **Arcade phase.** Reorganise `ToSort/` (~359 GB: MAME / FinalBurn Neo / Demul
-   / Raine + WOS-Archive, plus the MAME 0.288 Software List ROMs copied to the
-   volume 2026-06-12) into `Library/ROMs`. The reorg engine is proven; this is
-   mostly input scale, and the repack volume now runs `-j 8`-wide.
+1. **The loose layer under the library.** The pre-switch MAME layout stranded
+   38.79 GB of redundant files plus 42.88 GB of 0.283 version-gap orphans beneath
+   `Library/ROMs`, which the additive planner cannot tidy. The redundant 38.79 GB
+   goes in a bounded same-source canonical-keep cleanup; the orphans are kept
+   (held nowhere else). The broader declarative-reconcile model is deferred — see
+   [`../cat198x/decisions/declarative-reconciliation.md`](../cat198x/decisions/declarative-reconciliation.md).
 2. **`Q6` — WHDLoad layout + convergence.** Tidy the deferred WHDLoad
    category-level layout and the non-converging extract re-list. Non-blocking.
+3. **The one straggler** in `ToSort/TOSEC` (see above) — worth an eyeball.
