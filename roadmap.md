@@ -1,6 +1,6 @@
 # Roadmap: from verifier to reorganiser
 
-**Status:** Updated 2026-06-17. The reorganiser is **built; the TOSEC in-library
+**Status:** Updated 2026-11-30. The reorganiser is **built; the TOSEC in-library
 reorg, the FinalBurn Neo reorg, and the TOSEC *staging merge* are executed**. The
 critical path (`M0`–`M4`) landed, and every quality item (`Q1`–`Q8`) is
 resolved bar `Q6`, which is deliberately deferred. **The
@@ -15,12 +15,19 @@ split per-machine zip layout** (`MAME/<machine>.zip`, 41,712 archives), executed
 2026-06-17 via the resilient resume loop (42,600 ops, 0 failed, converged round 2;
 the Time Capsule held the full ~4h run); the redundant `ToSort/MAME` source
 containers were then reclaimed (117.36 GB freed) — see "MAME reorg — executed"
-below. **One cleanup remains:** the pre-switch loose layer left *under* the
-library (38.79 GB redundant + 42.88 GB 0.283 version-gap orphans) cannot be
-tidied by the current additive planner. The redundant 38.79 GB will be removed by
-a bounded **same-source canonical-keep cleanup**; the 42.88 GB orphans are kept
-(held nowhere else). The broader declarative-reconcile model is recorded as
-deferred — see [`../cat198x/decisions/declarative-reconciliation.md`](../cat198x/decisions/declarative-reconciliation.md).
+below. **One cleanup remains, and it is parked.** The pre-switch loose layer left
+*under* the library (38.79 GB redundant + 42.88 GB 0.283 version-gap orphans,
+measured in June) cannot be tidied by the additive planner. `cat198x
+clean-superseded` (PR #26, merged 2026-06-18) removes the redundant part and keeps
+the orphans, which are held nowhere else. Nothing records a run against the
+library. On 2026-11-30 `Library/ROMs/MAME` still held 3,419 loose entries beside
+its 41,712 zips, and the catalogue the command needs (`~/.cat198x`) is no longer on
+the working Mac. The cleanup waits until there is a catalogue to run it against.
+The broader declarative-reconcile model is recorded as deferred — see
+[`../cat198x/decisions/declarative-reconciliation.md`](../cat198x/decisions/declarative-reconciliation.md).
+**The next direction** is the store-and-export redesign in
+[`../cat198x/SPECIFICATION.md`](../cat198x/SPECIFICATION.md) (draft, 2026-08-28,
+not yet in the code), which this roadmap predates.
 Design detail for the layout engine lives in
 [`reorganise-layout-engine.md`](reorganise-layout-engine.md); this doc is the
 **order, dependencies, and acceptance** across all of it.
