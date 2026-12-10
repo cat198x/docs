@@ -1,7 +1,7 @@
 # Spec: the reorganise / layout engine (Phase 2)
 
 **Status:** Draft, 2026-06-06. Scopes the work that turns Cat198x from a
-verifier into a reorganiser. Companion to the binding umbrella decision
+verifier into a reorganiser. Companion to the binding 198x family decision
 *Cat198x is an active fifth sibling: the asset-cataloguing tool, rescued from Romshelf* (private) and the
 [`plan.md`](plan.md) rescue plan.
 
