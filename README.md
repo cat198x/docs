@@ -18,8 +18,8 @@ This repo documents Cat198x concepts and workflows that are broader than one com
 
 ## Not here
 
-- Binary assets themselves — those live in the umbrella `assets/` library.
-- Hardware facts — those live in the umbrella `reference/` primary library and `syntheses/`.
+- Binary assets themselves — those live in the 198x family's private asset library.
+- Hardware facts — those live in published sources, which the 198x family holds in a private reference library.
 - Historical rescue/rebrand rationale — keep that in decision records or implementation logs, not this front door.
 
 ## Conventions
