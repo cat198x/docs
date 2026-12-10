@@ -297,7 +297,7 @@ cadence — one change per commit, no skipped tests.
 ## Reorg executed (2026-06-07 → 09)
 
 The plan was not just dry-run — it was **applied**. ~417,500 operations ran live
-against the AFP-mounted Time Capsule (`/Volumes/Data`) to build
+against the AFP-mounted Time Capsule to build
 `Library/ROMs/{TOSEC,TOSEC-ISO,TOSEC-PIX,WHDLoad}` from 482,182 catalogued files,
 in three resumable passes:
 
