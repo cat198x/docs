@@ -14,7 +14,7 @@ manager — we keep all of it. The work is three things, in order:
    and the cultural material toward the Vault.
 
 This **resolves the open "how much rebuild" question** in the umbrella decision
-record ([`cat198x-asset-tooling.md`](../../decisions/cat198x-asset-tooling.md)):
+record (*Cat198x is an active fifth sibling: the asset-cataloguing tool, rescued from Romshelf*, private):
 the answer is **rename + evolve, not rewrite**. The ~16k-LoC rebuild is good and
 stays. Any from-scratch replacement of a subsystem must be justified here first.
 
@@ -31,7 +31,7 @@ work, and it's mechanical.
 
 Everything from "What we're starting from" onward assumes the rebuild is in place.
 The TOSEC-PIX scans are already staged on the Time Capsule
-(`/Volumes/Data/TOSEC-PIX/`, ~564 GB) and scoped in Phase 3 — but that work sits on
+(the `TOSEC-PIX` collection on the Time Capsule, ~564 GB) and scoped in Phase 3 — but that work sits on
 Phases 1–2, so it isn't the next thing to touch.
 
 ## What we're starting from (the rescue asset)
@@ -98,7 +98,7 @@ layout as a contract* and treating the assets library as the canonical collectio
 
 The first real job, and the one in flight (the downloads on the Time Capsule).
 
-**On disk (observed 2026-05-31, Time Capsule `/Volumes/Data/TOSEC-PIX/`):** ~54
+**On disk (observed 2026-05-31, Time Capsule `TOSEC-PIX` collection):** ~54
 top-level dirs by manufacturer/system (3DO, Acorn, Amstrad, … including regional
 machines like HomeLab and iQue that land squarely on the cultural-scope axis),
 each already split into `Books` / `Magazines` / `Manuals` / `Newsletters` plus
